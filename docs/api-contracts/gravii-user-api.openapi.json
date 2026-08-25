@@ -1,0 +1,830 @@
+{
+    "openapi": "3.0.0",
+    "info": {
+        "version": "0.3.0",
+        "title": "Gravii User API",
+        "description": "Gravii User API \u2014 EVM wallet authentication with challenge/verify + referral tracking."
+    },
+    "servers": [
+        {
+            "url": "https://gravii-user-api-1077809741476.europe-west6.run.app",
+            "description": "Production"
+        },
+        {
+            "url": "http://localhost:8081",
+            "description": "Local development"
+        }
+    ],
+    "components": {
+        "schemas": {},
+        "parameters": {}
+    },
+    "paths": {
+        "/api/v1/auth/challenge": {
+            "get": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Get sign-in challenge",
+                "description": "Generate a challenge message for the wallet to sign. The message includes a nonce and expires in 5 minutes.",
+                "parameters": [
+                    {
+                        "schema": {
+                            "type": "string",
+                            "description": "EVM wallet address (0x...)"
+                        },
+                        "required": true,
+                        "description": "EVM wallet address (0x...)",
+                        "name": "address",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Challenge message generated",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "nonce": {
+                                            "type": "string"
+                                        },
+                                        "expires_at": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "nonce",
+                                        "expires_at"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid address",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/verify": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Verify wallet signature",
+                "description": "Verify the signed challenge message. Creates a user account on first sign-in. Optionally accepts a referral code for referral tracking.",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "address": {
+                                        "type": "string",
+                                        "description": "EVM wallet address"
+                                    },
+                                    "message": {
+                                        "type": "string",
+                                        "description": "The challenge message that was signed"
+                                    },
+                                    "signature": {
+                                        "type": "string",
+                                        "description": "Wallet signature of the message"
+                                    },
+                                    "referral_code": {
+                                        "type": "string",
+                                        "description": "Referral code (GRV-U-XXXXXX)"
+                                    }
+                                },
+                                "required": [
+                                    "address",
+                                    "message",
+                                    "signature"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Authentication successful",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "created",
+                                                "existing"
+                                            ]
+                                        },
+                                        "token": {
+                                            "type": "string"
+                                        },
+                                        "user": {
+                                            "type": "object",
+                                            "properties": {
+                                                "address": {
+                                                    "type": "string"
+                                                },
+                                                "referral_code": {
+                                                    "type": "string"
+                                                },
+                                                "referred_users_count": {
+                                                    "type": "number"
+                                                },
+                                                "created_at": {
+                                                    "type": "string"
+                                                },
+                                                "last_login_at": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "address",
+                                                "referral_code",
+                                                "referred_users_count",
+                                                "created_at",
+                                                "last_login_at"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "status",
+                                        "token",
+                                        "user"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Invalid signature or expired challenge",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Server error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/session": {
+            "get": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Check current session",
+                "description": "Validate JWT and return the current user profile. Used on app load to restore session.",
+                "responses": {
+                    "200": {
+                        "description": "Session valid",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "user": {
+                                            "type": "object",
+                                            "properties": {
+                                                "address": {
+                                                    "type": "string"
+                                                },
+                                                "referral_code": {
+                                                    "type": "string"
+                                                },
+                                                "referred_users_count": {
+                                                    "type": "number"
+                                                },
+                                                "created_at": {
+                                                    "type": "string"
+                                                },
+                                                "last_login_at": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "address",
+                                                "referral_code",
+                                                "referred_users_count",
+                                                "created_at",
+                                                "last_login_at"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "user"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not authenticated",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Server error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/me/identity": {
+            "get": {
+                "tags": [
+                    "Identity"
+                ],
+                "summary": "Get Gravii ID",
+                "description": "Returns the Gravii ID summary for the authenticated wallet from Firestore.",
+                "responses": {
+                    "200": {
+                        "description": "Gravii ID returned",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "gravii_id": {
+                                            "type": "object",
+                                            "properties": {},
+                                            "additionalProperties": {
+                                                "nullable": true
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "gravii_id"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not authenticated",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Gravii ID not generated yet",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/me/credits": {
+            "get": {
+                "tags": [
+                    "X-Ray"
+                ],
+                "summary": "Get X-Ray credits",
+                "description": "Returns the number of X-Ray credits remaining.",
+                "responses": {
+                    "200": {
+                        "description": "Credits returned",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "credits": {
+                                            "type": "number"
+                                        }
+                                    },
+                                    "required": [
+                                        "credits"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not authenticated",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/me/xray/lookup-list": {
+            "get": {
+                "tags": [
+                    "X-Ray"
+                ],
+                "summary": "List X-Rayed wallets",
+                "description": "Returns all wallets the user has analyzed (own + lookups). Fast \u2014 reads from Firestore only.",
+                "responses": {
+                    "200": {
+                        "description": "Lookup list returned",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "lookups": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {},
+                                                "additionalProperties": {
+                                                    "nullable": true
+                                                }
+                                            }
+                                        },
+                                        "count": {
+                                            "type": "number"
+                                        }
+                                    },
+                                    "required": [
+                                        "lookups",
+                                        "count"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not authenticated",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/me/xray/lookup": {
+            "post": {
+                "tags": [
+                    "X-Ray"
+                ],
+                "summary": "X-Ray any wallet (1 credit)",
+                "description": "Analyze any EVM wallet. Costs 1 credit (own wallet is free). First call may take 10-30 seconds.",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "address": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "address"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Lookup complete",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "credits_remaining": {
+                                            "type": "number"
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "credits_remaining"
+                                    ],
+                                    "additionalProperties": {
+                                        "nullable": true
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid address",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not authenticated",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "402": {
+                        "description": "Insufficient credits",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/me/xray/{address}": {
+            "get": {
+                "tags": [
+                    "X-Ray"
+                ],
+                "summary": "Get full X-Ray for a wallet",
+                "description": "Returns the full X-Ray analysis from Postgres. You must have access (own wallet or paid credit for this wallet).",
+                "parameters": [
+                    {
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true,
+                        "name": "address",
+                        "in": "path"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "X-Ray returned",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "xray": {
+                                            "type": "object",
+                                            "properties": {},
+                                            "additionalProperties": {
+                                                "nullable": true
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "xray"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not authenticated",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "No access to this wallet",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No X-Ray found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/me/xray/checkout-session": {
+            "post": {
+                "tags": [
+                    "X-Ray"
+                ],
+                "summary": "Create a Stripe Checkout session for X-Ray credits",
+                "description": "Creates a Stripe Checkout session to purchase an X-Ray credit bundle. Credits are granted only after the Stripe webhook confirms payment \u2014 never on the success_url.",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "bundle_id": {
+                                        "type": "string",
+                                        "description": "Credit bundle id, e.g. \"xray_credits_10\""
+                                    },
+                                    "success_url": {
+                                        "type": "string",
+                                        "format": "uri",
+                                        "description": "Redirect URL on success (must be an allowed origin)"
+                                    },
+                                    "cancel_url": {
+                                        "type": "string",
+                                        "format": "uri",
+                                        "description": "Redirect URL on cancel (must be an allowed origin)"
+                                    }
+                                },
+                                "required": [
+                                    "bundle_id",
+                                    "success_url",
+                                    "cancel_url"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Checkout session created",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "checkout_url": {
+                                            "type": "string"
+                                        },
+                                        "session_id": {
+                                            "type": "string"
+                                        },
+                                        "expires_at": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "checkout_url",
+                                        "session_id",
+                                        "expires_at"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Unknown bundle or invalid redirect URL",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not authenticated",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to create session",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
